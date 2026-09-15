@@ -35,8 +35,8 @@ public class NbsSoundInstance extends AbstractSoundInstance {
     }
 
     @Override
-    public WeighedSoundEvents resolve(@NonNull SoundManager soundManager) {
-        WeighedSoundEvents set = super.resolve(soundManager);
+    public WeighedSoundEvents getOrResolve(@NonNull SoundManager soundManager) {
+        WeighedSoundEvents set = super.getOrResolve(soundManager);
 
         if (set != null) {
             return set;
@@ -46,6 +46,7 @@ public class NbsSoundInstance extends AbstractSoundInstance {
         set = directSoundManager.getSoundSet(identifier);
 
         if (set != null) {
+            this.soundEvent = set;
             this.sound = set.getSound(random);
         }
 

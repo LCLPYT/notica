@@ -43,7 +43,7 @@ class FabricInstrumentSoundProviderTest {
         soundEquals(provider, 15, SoundEvents.NOTE_BLOCK_PLING);
     }
 
-    private void soundEquals(FabricInstrumentSoundProvider provider, int id, Holder.Reference<SoundEvent> ref) {
+    private void soundEquals(FabricInstrumentSoundProvider provider, int id, Holder<SoundEvent> ref) {
         assertEquals(ref.value(), provider.getVanillaInstrumentSound((byte) id));
     }
 

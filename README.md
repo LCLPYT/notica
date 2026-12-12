@@ -202,15 +202,15 @@ Enable the extended octave range resource pack (vanilla players only, see [Exten
 ## Permissions
 In order to play or stop music, you need to be a server operator (have OP) or you need to have the corresponding permissions:
 
-| Action                | Required permission             |
-|-----------------------|---------------------------------|
-| Play music            | notica.command.music.play       |
-| Play positional songs | notica.command.music.play.positional   |
-| Play music to others  | notica.command.music.play.other |
-| Stop music            | notica.command.music.stop       |
-| Stop music for others | notica.command.music.stop.other |
-| Seek music            | notica.command.music.seek |
-| Seek music for others | notica.command.music.seek.other |
+| Action                | Required permission                  |
+|-----------------------|--------------------------------------|
+| Play music            | notica:command.music.play            |
+| Play positional songs | notica:command.music.play.positional |
+| Play music to others  | notica:command.music.play.other      |
+| Stop music            | notica:command.music.stop            |
+| Stop music for others | notica:command.music.stop.other      |
+| Seek music            | notica:command.music.seek            |
+| Seek music for others | notica:command.music.seek.other      |
 
 Please note that setting the music volume and toggling extended octave range support is always possible.
 
@@ -220,7 +220,7 @@ Please note that setting the music volume and toggling extended octave range sup
 
 ## Developer API
 ### Gradle dependency
-First, add Notica as gradle dependency:
+First, add Notica as Gradle dependency:
 ```groovy
 repositories {
     maven {

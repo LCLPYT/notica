@@ -11,5 +11,5 @@ public interface ServerLoginPacketListenerImplAccessor {
 
     @Accessor
     @Nullable
-    GameProfile getAuthenticatedProfile();
+    GameProfile getResolvedUserProfile();
 }

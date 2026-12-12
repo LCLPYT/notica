@@ -4,7 +4,7 @@ import com.mojang.authlib.GameProfile;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerLoginConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -64,7 +64,7 @@ public class NoticaNetworking {
     }
 
     private void onLoginDisconnect(ServerLoginPacketListenerImpl handler, MinecraftServer server) {
-        GameProfile profile = ((ServerLoginPacketListenerImplAccessor) handler).getAuthenticatedProfile();
+        GameProfile profile = ((ServerLoginPacketListenerImplAccessor) handler).getResolvedUserProfile();
         if (profile == null) return;
 
         onQuit(profile.id());
@@ -74,7 +74,7 @@ public class NoticaNetworking {
         ServerPlayer player = context.player();
         PlayerData data = getData(player);
 
-        if (!Commands.LEVEL_GAMEMASTERS.check(player.permissions()) && data.throttle()) {
+        if (!CommandPermissionLevels.LEVEL_GAMEMASTERS.check(player.permissions()) && data.throttle()) {
             logger.warn("Player {} is sending too many requests", player.getScoreboardName());
             return;
         }

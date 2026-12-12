@@ -3,9 +3,6 @@ package work.lclpnet.notica.cmd;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.FloatArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -18,13 +15,15 @@ import it.unimi.dsi.fastutil.ints.IntObjectPair;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.*;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.PermissionLevel;
@@ -75,7 +74,7 @@ public class MusicCommand {
     private final Translations translations;
     private final NoticaServerPackManager serverPackManager;
     private final Logger logger;
-    private final SimpleCommandExceptionType errorNoPermissionPlayOther, errorNoPermissionStopOther, errorNoPermissionSeekOther;
+    private final SimpleCommandExceptionType errorNoPermissionPlayOther, errorNoPermissionStopOther, errorNoPermissionSeekOther, errorExtendedRangeUnavailable;
 
     public MusicCommand(Path songDirectory, Translations translations, NoticaServerPackManager serverPackManager, Logger logger) {
         this.songDirectory = songDirectory;
@@ -86,6 +85,7 @@ public class MusicCommand {
         errorNoPermissionPlayOther = new SimpleCommandExceptionType(Component.translatableWithFallback("notica.music.play.no_permission_other", "You don't have permission to play music to other players"));
         errorNoPermissionStopOther = new SimpleCommandExceptionType(Component.translatableWithFallback("notica.music.stop.no_permission_other", "You don't have permission to stop music for other players"));
         errorNoPermissionSeekOther = new SimpleCommandExceptionType(Component.translatableWithFallback("notica.music.seek.no_permission_other", "You don't have permission to seek music for other players"));
+        errorExtendedRangeUnavailable = new SimpleCommandExceptionType(Component.translatableWithFallback("notica.music.extended_octaves.unavailable", "Extended octave range is not available on this server."));
     }
 
     public void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -106,8 +106,8 @@ public class MusicCommand {
     private LiteralArgumentBuilder<CommandSourceStack> playCommand() {
         return literal("play")
                 .requires(NoticaPermissions.COMMAND_MUSIC_PLAY.ofAtLeast(PermissionLevel.GAMEMASTERS))
-                .then(argument("song", StringArgumentType.string())
-                        .suggests(this::availableSongFiles)
+                .then(argument("song", StringArgument.string())
+                        .suggests(SuggestionProviders.serverOnly(this::availableSongFiles))
                         .executes(this::playSongSelf)
                         .then(playAtCommand())
                         .then(playForCommand())
@@ -119,7 +119,7 @@ public class MusicCommand {
         return literal("global")
                 .requires(NoticaPermissions.COMMAND_MUSIC_PLAY_OTHER.ofAtLeast(PermissionLevel.GAMEMASTERS))
                 .executes(ctx -> playSongAuto(ctx, new PlayArgs(Set.of(), null)))
-                .then(nonSpeakerOptions(ctx -> new PlayArgs(Set.of(), null)));
+                .then(nonSpeakerOptions(_ -> new PlayArgs(Set.of(), null)));
     }
 
     /** Builds the {@code at} branch for positional playback via a fixed position or entity speaker. */
@@ -150,7 +150,7 @@ public class MusicCommand {
                                             return playSongAuto(ctx, new PlayArgs(listeners, Speaker.fixed(pos, level)));
                                         })
                                         .then(speakerOptions(
-                                                (ctx, doppler, radius, range) -> {
+                                                (ctx, _, radius, range) -> {
                                                     Vec3 pos = Vec3Argument.getVec3(ctx, "position");
                                                     Collection<ServerPlayer> listeners = EntityArgument.getPlayers(ctx, "listeners");
                                                     var level = ctx.getSource().getLevel();
@@ -159,7 +159,7 @@ public class MusicCommand {
                                                 },
                                                 false))))
                         .then(speakerOptions(
-                                (ctx, doppler, radius, range) -> {
+                                (ctx, _, radius, range) -> {
                                     Vec3 pos = Vec3Argument.getVec3(ctx, "position");
                                     var level = ctx.getSource().getLevel();
 
@@ -236,7 +236,7 @@ public class MusicCommand {
 
     /** Attaches the volume/variant/stereo subtree for non-speaker play paths. */
     private RequiredArgumentBuilder<CommandSourceStack, Float> nonSpeakerOptions(PlayArgsFactory factory) {
-        return argument("volume", FloatArgumentType.floatArg(0f, 1f))
+        return argument("volume", FloatArgument.floatArg(0f, 1f))
                 .executes(ctx -> playSongVolume(ctx, factory.create(ctx)))
                 .then(literal("individual")
                         .executes(ctx -> playSongVariant(ctx, PlaybackVariant.INDIVIDUAL, factory.create(ctx)))
@@ -256,7 +256,7 @@ public class MusicCommand {
 
     /** Attaches the volume subtree for speaker paths, wiring up all variant and stereo sub-branches. */
     private RequiredArgumentBuilder<CommandSourceStack, Float> speakerOptions(SpeakerArgsFactory factory, boolean entitySpeaker) {
-        var builder = argument("volume", FloatArgumentType.floatArg(0f, 1f));
+        var builder = argument("volume", FloatArgument.floatArg(0f, 1f));
 
         addSpeakerTerminals(builder, factory, PlaybackVariant.STREAMED, ChannelMode.STEREO, StereoMode.SPATIAL, false, false, entitySpeaker, false);
 
@@ -301,11 +301,11 @@ public class MusicCommand {
 
         // range → [terminals | radius → terminals]
         var rangeArg = addSpeakerTerminals(
-                argument("range", FloatArgumentType.floatArg(16f, 128f)),
+                argument("range", FloatArgument.floatArg(16f, 128f)),
                 factory, variant, ChannelMode.STEREO, stereoMode, false, true, entitySpeaker, false);
 
         rangeArg.then(addSpeakerTerminals(
-                argument("radius", FloatArgumentType.floatArg(0f, 15)),
+                argument("radius", FloatArgument.floatArg(0f, 15)),
                 factory, variant, ChannelMode.STEREO, stereoMode, true, true, entitySpeaker, true));
 
         branch.then(rangeArg);
@@ -337,7 +337,7 @@ public class MusicCommand {
 
         if (!hasRange) {
             builder.then(addSpeakerTerminals(
-                    argument("range", FloatArgumentType.floatArg(0f, 64f)),
+                    argument("range", FloatArgument.floatArg(0f, 64f)),
                     factory, variant, channelMode, stereoMode, hasRadius, true, entitySpeaker, true));
         }
 
@@ -350,10 +350,10 @@ public class MusicCommand {
             ChannelMode channelMode, StereoMode stereoMode, boolean hasRadius, boolean hasRange, boolean doppler, boolean hasExplicitId
     ) {
         return ctx -> {
-            String songFile = StringArgumentType.getString(ctx, "song");
-            float volume = FloatArgumentType.getFloat(ctx, "volume");
-            double radius = hasRadius ? FloatArgumentType.getFloat(ctx, "radius") : Speaker.DEFAULT_SPEAKER_RADIUS;
-            float range = hasRange ? FloatArgumentType.getFloat(ctx, "range") : Speaker.DEFAULT_SPEAKER_RANGE;
+            String songFile = StringArgument.getString(ctx, "song");
+            float volume = FloatArgument.getFloat(ctx, "volume");
+            double radius = hasRadius ? FloatArgument.getFloat(ctx, "radius") : Speaker.DEFAULT_SPEAKER_RADIUS;
+            float range = hasRange ? FloatArgument.getFloat(ctx, "range") : Speaker.DEFAULT_SPEAKER_RANGE;
 
             Path path = songDirectory.resolve(songFile);
             Identifier id = hasExplicitId ? IdentifierArgument.getId(ctx, "id") : generateSongId(ctx, path);
@@ -372,7 +372,7 @@ public class MusicCommand {
     private int playSongSelf(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
         ServerPlayer player = source.getPlayerOrException();
-        String songFile = StringArgumentType.getString(ctx, "song");
+        String songFile = StringArgument.getString(ctx, "song");
         Path path = songDirectory.resolve(songFile);
         Identifier id = generateSongId(ctx, path);
         PlayArgs args = new PlayArgs(List.of(player), null);
@@ -385,7 +385,7 @@ public class MusicCommand {
     /** Plays a song with default options using pre-resolved {@link PlayArgs}. */
     private int playSongAuto(CommandContext<CommandSourceStack> ctx, PlayArgs args) throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
-        String songFile = StringArgumentType.getString(ctx, "song");
+        String songFile = StringArgument.getString(ctx, "song");
         Path path = songDirectory.resolve(songFile);
         Identifier id = generateSongId(ctx, path);
 
@@ -396,8 +396,8 @@ public class MusicCommand {
 
     /** Plays a song with an explicit volume and default variant using pre-resolved {@link PlayArgs}. */
     private int playSongVolume(CommandContext<CommandSourceStack> ctx, PlayArgs args) throws CommandSyntaxException {
-        String songFile = StringArgumentType.getString(ctx, "song");
-        float volume = FloatArgumentType.getFloat(ctx, "volume");
+        String songFile = StringArgument.getString(ctx, "song");
+        float volume = FloatArgument.getFloat(ctx, "volume");
         Path path = songDirectory.resolve(songFile);
         Identifier id = generateSongId(ctx, path);
 
@@ -415,8 +415,8 @@ public class MusicCommand {
 
     /** Plays a song with an explicit volume and playback variant. */
     private int playSongVariant(CommandContext<CommandSourceStack> ctx, PlaybackVariant variant, PlayArgs args) throws CommandSyntaxException {
-        String songFile = StringArgumentType.getString(ctx, "song");
-        float volume = FloatArgumentType.getFloat(ctx, "volume");
+        String songFile = StringArgument.getString(ctx, "song");
+        float volume = FloatArgument.getFloat(ctx, "volume");
         Path path = songDirectory.resolve(songFile);
         Identifier id = generateSongId(ctx, path);
 
@@ -427,8 +427,8 @@ public class MusicCommand {
 
     /** Plays a pre-processed song with an explicit volume and stereo mixing mode. */
     private int playSongStereo(CommandContext<CommandSourceStack> ctx, StereoMode stereoMode, PlayArgs args) throws CommandSyntaxException {
-        String songFile = StringArgumentType.getString(ctx, "song");
-        float volume = FloatArgumentType.getFloat(ctx, "volume");
+        String songFile = StringArgument.getString(ctx, "song");
+        float volume = FloatArgument.getFloat(ctx, "volume");
         Path path = songDirectory.resolve(songFile);
         Identifier id = generateSongId(ctx, path);
 
@@ -439,8 +439,8 @@ public class MusicCommand {
 
     /** Plays a song with explicit volume, variant, stereo mode, and a caller-supplied song ID. */
     private int playSongId(CommandContext<CommandSourceStack> ctx, PlaybackVariant variant, StereoMode stereoMode, PlayArgs args) throws CommandSyntaxException {
-        String songFile = StringArgumentType.getString(ctx, "song");
-        float volume = FloatArgumentType.getFloat(ctx, "volume");
+        String songFile = StringArgument.getString(ctx, "song");
+        float volume = FloatArgument.getFloat(ctx, "volume");
         Identifier id = IdentifierArgument.getId(ctx, "id");
         Path path = songDirectory.resolve(songFile);
 
@@ -450,7 +450,7 @@ public class MusicCommand {
     /** Loads the song file asynchronously and starts playback once loaded. */
     private int playSong(CommandSourceStack source, PlayArgs args, Path path, Identifier id, PlaybackOptions options) throws CommandSyntaxException {
         if (involvesOther(source, args.affectedPlayers(source.getLevel()))
-                && !NoticaPermissions.COMMAND_MUSIC_PLAY_OTHER.checkAtLeast(source, PermissionLevel.GAMEMASTERS)) {
+                && NoticaPermissions.COMMAND_MUSIC_PLAY_OTHER.isBelow(source, PermissionLevel.GAMEMASTERS)) {
             throw errorNoPermissionPlayOther.create();
         }
 
@@ -495,7 +495,7 @@ public class MusicCommand {
 
             ServerPlayer executor = source.getPlayer();
             if (executor != null && !NoticaImpl.hasModInstalled(executor)) {
-                if (speaker != null && speaker.dopplerEffect()) {
+                if (speaker.dopplerEffect()) {
                     source.sendSystemMessage(translations.translateText(source, "notica.music.play.doppler_mod_required").withStyle(YELLOW));
                 }
                 if (options.playbackVariant() == PlaybackVariant.STREAMED) {
@@ -544,7 +544,7 @@ public class MusicCommand {
                 .executes(this::stopAllOwn)
                 .then(literal("id")
                         .then(argument("id", IdentifierArgument.id())
-                                .suggests(this::allPlayingSongIds)
+                                .suggests(SuggestionProviders.serverOnly(this::allPlayingSongIds))
                                 .executes(this::stopById)))
                 .then(literal("all")
                         .requires(NoticaPermissions.COMMAND_MUSIC_STOP_OTHER.ofAtLeast(PermissionLevel.GAMEMASTERS))
@@ -553,7 +553,7 @@ public class MusicCommand {
                         .then(argument("listeners", EntityArgument.players())
                                 .executes(this::stopAllForPlayers)
                                 .then(argument("id", IdentifierArgument.id())
-                                        .suggests(this::commonPlayingSongIds)
+                                        .suggests(SuggestionProviders.serverOnly(this::commonPlayingSongIds))
                                         .executes(this::removeByIdForPlayers))));
     }
 
@@ -562,7 +562,7 @@ public class MusicCommand {
         return literal("add")
                 .requires(NoticaPermissions.COMMAND_MUSIC_PLAY_OTHER.ofAtLeast(PermissionLevel.GAMEMASTERS))
                 .then(argument("id", IdentifierArgument.id())
-                        .suggests(this::allPlayingSongIds)
+                        .suggests(SuggestionProviders.serverOnly(this::allPlayingSongIds))
                         .then(argument("listeners", EntityArgument.players())
                                 .executes(this::addPlayersToSong)));
     }
@@ -612,7 +612,7 @@ public class MusicCommand {
 
         Set<ServerPlayer> allListeners = handle.getListeners();
 
-        if (involvesOther(source, allListeners) && !NoticaPermissions.COMMAND_MUSIC_STOP_OTHER.checkAtLeast(source, PermissionLevel.GAMEMASTERS)) {
+        if (involvesOther(source, allListeners) && NoticaPermissions.COMMAND_MUSIC_STOP_OTHER.isBelow(source, PermissionLevel.GAMEMASTERS)) {
             throw errorNoPermissionStopOther.create();
         }
 
@@ -626,7 +626,7 @@ public class MusicCommand {
         var listeners = EntityArgument.getPlayers(ctx, "listeners");
         CommandSourceStack source = ctx.getSource();
 
-        if (involvesOther(source, listeners) && !NoticaPermissions.COMMAND_MUSIC_STOP_OTHER.checkAtLeast(source, PermissionLevel.GAMEMASTERS)) {
+        if (involvesOther(source, listeners) && NoticaPermissions.COMMAND_MUSIC_STOP_OTHER.isBelow(source, PermissionLevel.GAMEMASTERS)) {
             throw errorNoPermissionStopOther.create();
         }
 
@@ -684,7 +684,7 @@ public class MusicCommand {
         Identifier id = IdentifierArgument.getId(ctx, "id");
         CommandSourceStack source = ctx.getSource();
 
-        if (involvesOther(source, listeners) && !NoticaPermissions.COMMAND_MUSIC_STOP_OTHER.checkAtLeast(source, PermissionLevel.GAMEMASTERS)) {
+        if (involvesOther(source, listeners) && NoticaPermissions.COMMAND_MUSIC_STOP_OTHER.isBelow(source, PermissionLevel.GAMEMASTERS)) {
             throw errorNoPermissionStopOther.create();
         }
 
@@ -760,18 +760,27 @@ public class MusicCommand {
     private LiteralArgumentBuilder<CommandSourceStack> setCommand() {
         return literal("set")
                 .then(literal("extended_range")
-                        .requires(this::extendedRangePredicate)
-                        .then(argument("enabled", BoolArgumentType.bool())
+                        .then(argument("enabled", BooleanArgument.bool())
                                 .executes(this::changeExtendedRange)))
                 .then(literal("volume")
-                        .then(argument("percent", FloatArgumentType.floatArg(0f, 100f))
+                        .then(argument("percent", FloatArgument.floatArg(0f, 100f))
                                 .executes(this::changeVolume)));
     }
 
     /** Enables or disables extended octave range support for the executing player. */
     private int changeExtendedRange(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        boolean enabled = BoolArgumentType.getBool(ctx, "enabled");
+
+        if (NoticaImpl.hasModInstalled(player)) {
+            player.sendSystemMessage(translations.translateText(player, "notica.music.extended_octaves.mod").withStyle(GREEN));
+            return 0;
+        }
+
+        if (!serverPackManager.isEnabled()) {
+            throw errorExtendedRangeUnavailable.create();
+        }
+
+        boolean enabled = BooleanArgument.getBool(ctx, "enabled");
 
         if (enabled && !serverPackManager.hasServerPackInstalled(player)) {
             var msg = translations.translateText(player, "notica.music.server_pack_requesting").withStyle(GRAY);
@@ -795,7 +804,7 @@ public class MusicCommand {
     /** Sets the music playback volume for the executing player. */
     private int changeVolume(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        float percent = FloatArgumentType.getFloat(ctx, "percent");
+        float percent = FloatArgument.getFloat(ctx, "percent");
 
         NoticaImpl instance = NoticaImpl.getInstance(player.level().getServer());
         PlayerConfigContainer configs = instance.getPlayerConfigs();
@@ -813,20 +822,20 @@ public class MusicCommand {
     private LiteralArgumentBuilder<CommandSourceStack> seekCommand() {
         return literal("seek")
                 .requires(NoticaPermissions.COMMAND_MUSIC_SEEK.ofAtLeast(PermissionLevel.GAMEMASTERS))
-                .then(argument("time", StringArgumentType.string())
-                        .suggests(this::suggestTimes)
+                .then(argument("time", StringArgument.string())
+                        .suggests(SuggestionProviders.serverOnly(this::suggestTimes))
                         .executes(this::seekAutoSelf)
                         .then(argument("listeners", EntityArgument.players())
                                 .executes(this::seekAuto)
                                 .then(argument("id", IdentifierArgument.id())
-                                        .suggests(this::commonPlayingSongIds)
+                                        .suggests(SuggestionProviders.serverOnly(this::commonPlayingSongIds))
                                         .executes(this::seekId))));
     }
 
     /** Seeks all songs the executor is listening to by the given time offset. */
     private int seekAutoSelf(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        String time = StringArgumentType.getString(ctx, "time");
+        String time = StringArgument.getString(ctx, "time");
         CommandSourceStack source = ctx.getSource();
 
         TimeOffsets timeOffsets = parseOffsets(time, source);
@@ -838,11 +847,11 @@ public class MusicCommand {
 
     /** Seeks all songs the given players are listening to by the given time offset. */
     private int seekAuto(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        String time = StringArgumentType.getString(ctx, "time");
+        String time = StringArgument.getString(ctx, "time");
         var players = EntityArgument.getPlayers(ctx, "listeners");
         CommandSourceStack source = ctx.getSource();
 
-        if (involvesOther(source, players) && !NoticaPermissions.COMMAND_MUSIC_SEEK_OTHER.checkAtLeast(source, PermissionLevel.GAMEMASTERS)) {
+        if (involvesOther(source, players) && NoticaPermissions.COMMAND_MUSIC_SEEK_OTHER.isBelow(source, PermissionLevel.GAMEMASTERS)) {
             throw errorNoPermissionSeekOther.create();
         }
 
@@ -859,12 +868,12 @@ public class MusicCommand {
 
     /** Seeks a specific song (by ID) for the given players. */
     private int seekId(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        String time = StringArgumentType.getString(ctx, "time");
+        String time = StringArgument.getString(ctx, "time");
         var players = EntityArgument.getPlayers(ctx, "listeners");
         Identifier songId = IdentifierArgument.getId(ctx, "id");
         CommandSourceStack source = ctx.getSource();
 
-        if (involvesOther(source, players) && !NoticaPermissions.COMMAND_MUSIC_SEEK_OTHER.checkAtLeast(source, PermissionLevel.GAMEMASTERS)) {
+        if (involvesOther(source, players) && NoticaPermissions.COMMAND_MUSIC_SEEK_OTHER.isBelow(source, PermissionLevel.GAMEMASTERS)) {
             throw errorNoPermissionSeekOther.create();
         }
 
@@ -993,7 +1002,7 @@ public class MusicCommand {
     }
 
     /** Suggests {@code .nbs} file paths relative to the song directory. */
-    private CompletableFuture<Suggestions> availableSongFiles(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
+    private CompletableFuture<Suggestions> availableSongFiles(MinecraftServer server, CommandContext<? extends SuggestionContext> ctx, SuggestionsBuilder builder) {
         return CompletableFuture.supplyAsync(() -> {
             try (var files = Files.walk(songDirectory, 8)) {
                 files.filter(path -> path.getFileName().toString().endsWith(".nbs") && Files.isRegularFile(path))
@@ -1009,8 +1018,8 @@ public class MusicCommand {
     }
 
     /** Suggests the IDs of all currently active song handles. */
-    private CompletableFuture<Suggestions> allPlayingSongIds(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
-        Notica api = Notica.getInstance(ctx.getSource().getServer());
+    private CompletableFuture<Suggestions> allPlayingSongIds(MinecraftServer server, CommandContext<? extends SuggestionContext> ctx, SuggestionsBuilder builder) {
+        Notica api = Notica.getInstance(server);
         api.getPlayingSongs().stream()
                 .map(SongHandle::getSongId)
                 .map(Identifier::toString)
@@ -1020,9 +1029,12 @@ public class MusicCommand {
     }
 
     /** Suggests song IDs that all given players are currently listening to. */
-    private CompletableFuture<Suggestions> commonPlayingSongIds(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) throws CommandSyntaxException {
-        var listeners = EntityArgument.getPlayers(ctx, "listeners");
-        Notica api = Notica.getInstance(ctx.getSource().getServer());
+    private CompletableFuture<Suggestions> commonPlayingSongIds(MinecraftServer server, CommandContext<? extends SuggestionContext> ctx, SuggestionsBuilder builder) throws CommandSyntaxException {
+        List<ServerPlayer> listeners = EntityArgument.getSuggestedEntities(server, ctx, "listeners")
+                .filter(ServerPlayer.class::isInstance)
+                .map(ServerPlayer.class::cast)
+                .toList();
+        Notica api = Notica.getInstance(server);
 
         api.getPlayingSongs().stream()
                 .filter(handle -> listeners.stream().allMatch(handle::isListener))
@@ -1048,18 +1060,8 @@ public class MusicCommand {
         return needsQuoting ? '"' + s + '"' : s;
     }
 
-    /** Returns {@code true} only if the server pack is enabled and the executor is a non-modded player. */
-    private boolean extendedRangePredicate(CommandSourceStack source) {
-        if (!serverPackManager.isEnabled()) return false;
-
-        ServerPlayer player = source.getPlayer();
-        if (player == null) return false;
-
-        return !NoticaImpl.hasModInstalled(player);
-    }
-
     /** Provides example time strings as tab-completion suggestions. */
-    private CompletableFuture<Suggestions> suggestTimes(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
+    private CompletableFuture<Suggestions> suggestTimes(MinecraftServer server, CommandContext<? extends SuggestionContext> ctx, SuggestionsBuilder builder) {
         builder.suggest("+10s");
         builder.suggest("-10s");
         builder.suggest("15s");

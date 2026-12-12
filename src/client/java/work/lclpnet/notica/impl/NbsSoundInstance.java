@@ -2,6 +2,7 @@ package work.lclpnet.notica.impl;
 
 import lombok.Getter;
 import net.minecraft.client.resources.sounds.AbstractSoundInstance;
+import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
@@ -35,21 +36,27 @@ public class NbsSoundInstance extends AbstractSoundInstance {
     }
 
     @Override
-    public WeighedSoundEvents getOrResolve(@NonNull SoundManager soundManager) {
-        WeighedSoundEvents set = super.getOrResolve(soundManager);
-
-        if (set != null) {
-            return set;
+    public boolean resolveAndSelectSound(@NonNull SoundManager soundManager) {
+        if (super.resolveAndSelectSound(soundManager)) {
+            return true;
         }
 
         // sound is missing, maybe a custom instrument referencing a direct sound file
-        set = directSoundManager.getSoundSet(identifier);
+        WeighedSoundEvents set = directSoundManager.getSoundSet(identifier);
 
-        if (set != null) {
-            this.soundEvent = set;
-            this.sound = set.getSound(random);
+        if (set == null) {
+            return false;
         }
 
-        return set;
+        Sound sound = set.getSound(random);
+
+        if (sound == null) {
+            return false;
+        }
+
+        this.soundEvent = set;
+        this.sound = sound;
+
+        return true;
     }
 }

@@ -1,24 +1,23 @@
 [versions]
-minecraft = "26.3"
-fabric-api = "0.160.5+26.3"
-fabric-loader = "0.19.5"
-fabric-loom = "1.17-SNAPSHOT"
+minecraft = "26.4"
+fabric-api = "0.169.3+26.4"
+fabric-loader = "0.20.1"
+fabric-loom = "1.19-SNAPSHOT"
 gradle-build-tools = "1.7.0"
 java = "25"
 modrinth-minotaur = "2.4.3"
 jmh-plugin = "0.7.3"
 jmh-report = "0.9.0"
 lombok = "9.4.0"
-kibu-hooks = "0.65.0+26.3"
+kibu-hooks = "0.65.0+26.4"
 kibu-hook-api = "1.5.0"
 kibu-assets-api = "0.1.0"
-kibu-translation-api = "0.27.0+26.3"
-kibu-access-lib = "0.18.0+26.3"
-kibu-networking-api = "0.1.0+26.3"
+kibu-translation-api = "0.27.0+26.4"
+kibu-access-lib = "0.18.0+26.4"
+kibu-networking-api = "0.1.0+26.4"
 kibu-config-api = "0.2.0"
-permission-api = "0.7.0"
-cloth-config = "26.3.158"
-modmenu = "21.0.0-beta.1"
+cloth-config = "26.4.162"
+modmenu = "22.0.0-rc.1"
 json = "20231013"
 json-config4j = "1.0.0"
 night-config = "3.8.1"
@@ -50,7 +49,6 @@ kibu-access-lib = { module = "work.lclpnet.mods.kibu:kibu-access-lib", version.r
 kibu-networking-api = { module = "work.lclpnet.mods.kibu:kibu-networking-api", version.ref = "kibu-networking-api" }
 kibu-config-api = { module = "work.lclpnet.mods.kibu:kibu-config-api", version.ref = "kibu-config-api" }
 kibu-assets-api = { module = "work.lclpnet.mods.kibu:kibu-assets-api", version.ref = "kibu-assets-api" }
-permission-api = { module = "me.lucko:fabric-permissions-api", version.ref = "permission-api" }
 cloth-config = { module = "me.shedaniel.cloth:cloth-config-fabric", version.ref = "cloth-config" }
 modmenu = { module = "com.terraformersmc:modmenu", version.ref = "modmenu" }
 json = { module = "org.json:json", version.ref = "json" }

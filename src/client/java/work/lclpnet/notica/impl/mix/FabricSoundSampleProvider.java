@@ -48,7 +48,7 @@ public class FabricSoundSampleProvider implements SoundSampleProvider {
     public Optional<SoundRef> getSample(byte instrument) {
         Sound sound = getSound(instrument);
 
-        if (sound == null || sound == SoundManager.INTENTIONALLY_EMPTY_SOUND) {
+        if (sound == null) {
             return Optional.empty();
         }
 

@@ -42,7 +42,11 @@ public class DirectSoundManager {
 
         Sound sound = fetchSound(directId);
 
-        var set = new WeighedSoundEvents(id, null);
+        if (sound == null) {
+            return null;
+        }
+
+        var set = new WeighedSoundEvents(null);
         set.addSound(sound);
 
         return set;

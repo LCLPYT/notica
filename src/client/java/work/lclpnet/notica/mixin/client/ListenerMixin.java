@@ -1,7 +1,6 @@
 package work.lclpnet.notica.mixin.client;
 
 import com.mojang.blaze3d.audio.Listener;
-import com.mojang.blaze3d.audio.ListenerTransform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -21,10 +20,10 @@ public class ListenerMixin {
     private boolean listenerVelocityWasEnabled = false;
 
     @Inject(
-            method = "setTransform",
+            method = "update",
             at = @At("TAIL")
     )
-    public void notica$setListenerVelocity(ListenerTransform transform, CallbackInfo ci) {
+    public void notica$setListenerVelocity(CallbackInfo ci) {
         LocalPlayer player = Minecraft.getInstance().player;
 
         if (player == null) return;

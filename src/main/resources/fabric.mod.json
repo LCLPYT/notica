@@ -43,8 +43,7 @@
     "kibu-translation-api": ">=0.23.0",
     "kibu-access-lib": ">=0.16.0",
     "kibu-networking-api": "*",
-    "kibu-config-api": "*",
-    "fabric-permissions-api-v0": "*"
+    "kibu-config-api": "*"
   },
   "suggests": {
     "modmenu": "*",

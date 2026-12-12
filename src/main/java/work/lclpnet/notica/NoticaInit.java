@@ -16,6 +16,7 @@ import work.lclpnet.notica.config.ConfigManager;
 import work.lclpnet.notica.event.ResourcePackStatusCallback;
 import work.lclpnet.notica.impl.NoticaImpl;
 import work.lclpnet.notica.network.NoticaNetworking;
+import work.lclpnet.notica.util.NoticaPermissions;
 import work.lclpnet.notica.util.NoticaServerPackManager;
 
 import java.io.IOException;
@@ -44,7 +45,9 @@ public class NoticaInit implements ModInitializer {
 
 		serverPackManager = new NoticaServerPackManager(configManager, translations, LOGGER);
 
-		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+		NoticaPermissions.registerTypes();
+
+		CommandRegistrationCallback.EVENT.register((dispatcher, _, _) ->
 				new MusicCommand(songsDir, translations, serverPackManager, LOGGER).register(dispatcher));
 
 		NoticaNetworking networking = new NoticaNetworking(LOGGER);

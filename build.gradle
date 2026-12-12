@@ -110,7 +110,6 @@ dependencies {
     includeImpl(libs.kibu.access.lib)
     includeImpl(libs.kibu.networking.api)
     includeImpl(libs.kibu.config.api)
-    includeImpl(libs.permission.api)
 
     includeImpl(libs.json)
     includeImpl(libs.json.config4j)

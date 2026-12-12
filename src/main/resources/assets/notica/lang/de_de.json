@@ -2,6 +2,7 @@
   "notica.music.extended_octaves.mod": "Erweiterter Oktav-bereich wird von deinem Client automatisch unterstützt.",
   "notica.music.extended_octaves.enabled": "Erweiterter Oktav-bereich wurde aktiviert.",
   "notica.music.extended_octaves.disabled": "Erweiterter Oktav-bereich wurde deaktiviert.",
+  "notica.music.extended_octaves.unavailable": "Erweiterter Oktav-bereich ist auf diesem Server nicht verfügbar.",
   "notica.music.volume.changed": "Musiklautstärke wurde auf %s geändert",
   "notica.music.play": "Lied %s wird abgespielt",
   "notica.music.play_author": "Lied %s von %s wird abgespielt",

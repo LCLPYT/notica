@@ -6,7 +6,7 @@ pluginManagement {
         }
         maven {
             name = 'LCLPNetwork Maven'
-            url = 'https://repo.lclpnet.work/repository/internal'
+            url = 'https://repo.lclpnet.work/releases'
         }
         mavenCentral()
         gradlePluginPortal()

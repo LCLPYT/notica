@@ -25,11 +25,11 @@ base {
 
 repositories {
     maven {
-        url "https://repo.lclpnet.work/repository/internal"
+        url "https://repo.lclpnet.work/releases"
     }
 
     maven {
-        url "https://repo.lclpnet.work/repository/snapshots"
+        url "https://repo.lclpnet.work/snapshots"
     }
 
     // ModMenu

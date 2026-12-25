@@ -1,6 +1,8 @@
 package work.lclpnet.notica.impl.mix;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.lwjgl.BufferUtils;
 import work.lclpnet.notica.impl.FabricInstrumentSoundProvider;
 import work.lclpnet.notica.util.NoteHelper;
@@ -10,6 +12,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static work.lclpnet.notica.util.TestUtil.AUDIO_FORMAT;
 
@@ -63,7 +66,7 @@ class CatmullRomNoteSamplerTest {
         float[] baseSample = TestUtil.getSoundSample(FabricInstrumentSoundProvider.FLUTE);
         float[] transformed = CatmullRomNoteSampler.changePitch(baseSample, pitch, AUDIO_FORMAT);
 
-        assertEquals((int) (baseSample.length / pitch), transformed.length);
+        assertEquals(2 * (int) (baseSample.length / 2 / pitch), transformed.length);
 
         if (!EXPORT) return;
 
@@ -74,5 +77,18 @@ class CatmullRomNoteSamplerTest {
         if (!OPEN) return;
 
         TestUtil.openFile(path);
+    }
+
+    @ParameterizedTest
+    @ValueSource(floats = {1.85f, 1.95f, 2.0f})
+    void changePitch_evenLength(float pitch) {
+        // pitches of block.fire.extinguish; the resampled frame count multiplied by the channel count must stay stereo
+        int frames = 59919;
+        float[] transformed = CatmullRomNoteSampler.changePitch(new float[frames * 2], pitch, AUDIO_FORMAT);
+
+        assertEquals(2 * (int) (frames / pitch), transformed.length);
+
+        // the result is padded again when the sound is loaded
+        assertDoesNotThrow(() -> CatmullRomNoteSampler.paddedSample(transformed));
     }
 }

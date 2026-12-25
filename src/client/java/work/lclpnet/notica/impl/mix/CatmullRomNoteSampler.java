@@ -61,8 +61,9 @@ public class CatmullRomNoteSampler implements NoteSampler {
             return sample;
         }
 
-        int baseSamples = sample.length;
-        int transformedSamples = (int) (baseSamples / pitch);
+        // calculate the length per channel, so that the result always has an even amount of samples (stereo)
+        int baseFrames = sample.length / 2;
+        int transformedSamples = 2 * (int) (baseFrames / pitch);
 
         float[] paddedSrc = paddedSample(sample);
         float[] transformed = new float[transformedSamples];

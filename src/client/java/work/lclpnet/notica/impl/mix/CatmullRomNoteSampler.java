@@ -41,19 +41,27 @@ public class CatmullRomNoteSampler implements NoteSampler {
 
         final int frames = sample.length / 2;
 
-        // left channel
-        System.arraycopy(sample, 0, padded, 2, frames);
+        if (frames == 0) {
+            return padded;
+        }
 
-        padded[0] = padded[1] = padded[2];
-        padded[frames + 1] = padded[frames] = padded[frames - 1];
+        // left channel
+        padChannel(sample, 0, padded, 0, frames);
 
         // right channel
-        System.arraycopy(sample, frames, padded, frames + 4, frames);
-
-        padded[frames + 2] = padded[frames + 3] = padded[frames + 4];
-        padded[sample.length + 7] = padded[sample.length - 6] = padded[sample.length - 5];
+        padChannel(sample, frames, padded, frames + 4, frames);
 
         return padded;
+    }
+
+    private static void padChannel(float[] sample, int sampleOffset, float[] padded, int paddedOffset, int frames) {
+        final int begin = paddedOffset + 2;
+        final int end = begin + frames;
+
+        System.arraycopy(sample, sampleOffset, padded, begin, frames);
+
+        padded[begin - 2] = padded[begin - 1] = padded[begin];
+        padded[end] = padded[end + 1] = padded[end - 1];
     }
 
     public static float[] changePitch(float[] sample, float pitch, AudioFormat targetFormat) {

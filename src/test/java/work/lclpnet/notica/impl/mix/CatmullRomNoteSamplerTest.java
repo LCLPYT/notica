@@ -12,8 +12,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 import static work.lclpnet.notica.util.TestUtil.AUDIO_FORMAT;
 
 class CatmullRomNoteSamplerTest {
@@ -90,5 +89,28 @@ class CatmullRomNoteSamplerTest {
 
         // the result is padded again when the sound is loaded
         assertDoesNotThrow(() -> CatmullRomNoteSampler.paddedSample(transformed));
+    }
+
+    @Test
+    void paddedSample_padsEachChannel() {
+        float[] sample = {1, 2, 3, 4, 5, 6};  // left: 1, 2, 3; right: 4, 5, 6
+
+        assertArrayEquals(new float[] {1, 1, 1, 2, 3, 3, 3, 4, 4, 4, 5, 6, 6, 6}, CatmullRomNoteSampler.paddedSample(sample));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2, 3, 100})
+    void resample_originalPitch_keepsSample(int frames) {
+        float[] sample = new float[frames * 2];
+
+        for (int i = 0; i < sample.length; i++) {
+            sample[i] = i + 1;
+        }
+
+        float[] out = new float[sample.length];
+        int outFrames = CatmullRomNoteSampler.resample(CatmullRomNoteSampler.paddedSample(sample), out, 1f, AUDIO_FORMAT);
+
+        assertEquals(frames, outFrames);
+        assertArrayEquals(sample, out);
     }
 }
